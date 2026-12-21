@@ -1,0 +1,87 @@
+<div style="display:none;">{{cloze:Front Description}}</div>
+<span id="front-description">{{cloze:Front Description}}</span>
+<div class="spacer"></div>
+
+{{#Extra Information}}
+<span id="extra-info">
+  <details class="mini-toggle">
+    <summary id="extra-summary" title="Click to reveal extra info"></summary>
+    <div class="toggle-content">
+      {{Extra Information}}
+    </div>
+  </details>
+</span>
+<div class="spacer"></div>
+{{/Extra Information}}
+
+{{#Image}}
+<div class="card-image">{{Image}}</div>
+{{/Image}}
+
+<script>
+  (function() {
+      function stripFinalDot() {
+        const frontDesc = document.getElementById("front-description");
+        if (!frontDesc) return;
+        
+        const walker = document.createTreeWalker(frontDesc, NodeFilter.SHOW_TEXT, null, false);
+        const textNodes = [];
+        let n;
+        
+        while ((n = walker.nextNode())) {
+            textNodes.push(n);
+        }
+        
+        textNodes.forEach(node => {
+            let text = node.nodeValue;
+            if (/\.[\s\u200B\u00A0]*$/.test(text) && !/\.\.[\s\u200B\u00A0]*$/.test(text)) {
+                let isModuleEnd = false;
+                let foundNextText = false;
+                
+                function getNextNode(curr) {
+                    if (curr.firstChild) return curr.firstChild;
+                    while (curr) {
+                        if (curr.nextSibling) return curr.nextSibling;
+                        curr = curr.parentNode;
+                        if (curr === frontDesc) return null;
+                    }
+                    return null;
+                }
+                
+                let next = getNextNode(node);
+                while (next) {
+                    if (next.nodeType === Node.TEXT_NODE) {
+                        if (next.nodeValue.trim().length > 0) {
+                            foundNextText = true;
+                            break;
+                        }
+                    } else if (next.nodeType === Node.ELEMENT_NODE) {
+                        const tag = next.tagName.toLowerCase();
+                        const blockTags = ['br', 'div', 'p', 'li', 'ul', 'ol', 'hr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'tr', 'td', 'th'];
+                        if (blockTags.includes(tag)) {
+                            isModuleEnd = true;
+                            break;
+                        }
+                    }
+                    next = getNextNode(next);
+                }
+                
+                if (!foundNextText) {
+                    isModuleEnd = true;
+                }
+                
+                if (isModuleEnd) {
+                    node.nodeValue = text.replace(/\.([\s\u200B\u00A0]*)$/, "$1");
+                }
+            }
+        });
+      }
+      
+      stripFinalDot();
+
+      // Tap/click an image in the Image field to view it full-screen
+      document.querySelectorAll(".card-image img").forEach(img => {
+        img.addEventListener("click", () => img.classList.toggle("zoomed"));
+      });
+  })();
+</script>

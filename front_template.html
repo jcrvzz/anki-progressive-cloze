@@ -1,0 +1,289 @@
+<div id="hidden-raw" style="display:none;">{{Front Description}}</div>
+<div id="active-cloze-num" style="display:none;">{{#c1}}1{{/c1}}{{#c2}}2{{/c2}}{{#c3}}3{{/c3}}{{#c4}}4{{/c4}}{{#c5}}5{{/c5}}{{#c6}}6{{/c6}}{{#c7}}7{{/c7}}{{#c8}}8{{/c8}}{{#c9}}9{{/c9}}{{#c10}}10{{/c10}}{{#c11}}11{{/c11}}{{#c12}}12{{/c12}}{{#c13}}13{{/c13}}{{#c14}}14{{/c14}}{{#c15}}15{{/c15}}{{#c16}}16{{/c16}}{{#c17}}17{{/c17}}{{#c18}}18{{/c18}}{{#c19}}19{{/c19}}{{#c20}}20{{/c20}}</div>
+<span id="front-description">{{cloze:Front Description}}</span>
+<div class="spacer"></div>
+
+
+<script>
+(function() {
+  const STOPWORDS = new Set([
+    "a","an","the","&","or","but","for","nor",
+    "to","of","in","on","at","by","from","as",
+    "is","are","was","were","be","been","being",
+    "it","its","this","that","these","those",
+    "if","then","than","so","yet","with","without",
+    "up","down","over","under","into","onto","off","out"
+  ]);
+  
+  const clozeFields = document.querySelectorAll(".cloze");
+  
+  function stripFinalDot() {
+    const frontDesc = document.getElementById("front-description");
+    if (!frontDesc) return;
+    
+    const walker = document.createTreeWalker(frontDesc, NodeFilter.SHOW_TEXT, null, false);
+    const textNodes = [];
+    let n;
+    while ((n = walker.nextNode())) {
+        textNodes.push(n);
+    }
+    
+    textNodes.forEach(node => {
+        let text = node.nodeValue;
+        if (/\.[\s\u200B\u00A0]*$/.test(text) && !/\.\.[\s\u200B\u00A0]*$/.test(text)) {
+            let isModuleEnd = false;
+            let foundNextText = false;
+            
+            function getNextNode(curr) {
+                if (curr.firstChild) return curr.firstChild;
+                while (curr) {
+                    if (curr.nextSibling) return curr.nextSibling;
+                    curr = curr.parentNode;
+                    if (curr === frontDesc) return null;
+                }
+                return null;
+            }
+            
+            let next = getNextNode(node);
+            while (next) {
+                if (next.nodeType === Node.TEXT_NODE) {
+                    if (next.nodeValue.trim().length > 0) {
+                        foundNextText = true;
+                        break;
+                    }
+                } else if (next.nodeType === Node.ELEMENT_NODE) {
+                    const tag = next.tagName.toLowerCase();
+                    const blockTags = ['br', 'div', 'p', 'li', 'ul', 'ol', 'hr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'tr', 'td', 'th'];
+                    if (blockTags.includes(tag)) {
+                        isModuleEnd = true;
+                        break;
+                    }
+                }
+                next = getNextNode(next);
+            }
+            
+            if (!foundNextText) {
+                isModuleEnd = true;
+            }
+            
+            if (isModuleEnd) {
+                node.nodeValue = text.replace(/\.([\s\u200B\u00A0]*)$/, "$1");
+            }
+        }
+    });
+  }
+
+  function getActiveClozeData() {
+    const rawDiv = document.getElementById("hidden-raw");
+    const idxDiv = document.getElementById("active-cloze-num");
+    if (!rawDiv) return [];
+    
+    const rawText = rawDiv.innerHTML;
+    let activeIndex = idxDiv ? idxDiv.textContent.trim() : "1";
+    if (!activeIndex) activeIndex = "1";
+    
+    const extractRegex = new RegExp(`\\{\\{c${activeIndex}::(.*?)(?:::(.*?))?\\}\\}`, 'gs');
+    const data = [];
+    let match;
+    
+    while ((match = extractRegex.exec(rawText)) !== null) {
+        data.push({
+            answer: match[1].trim(),
+            hint: match[2] ? match[2].trim() : null
+        });
+    }
+    return data;
+  }
+
+  if (clozeFields.length === 0) {
+    stripFinalDot();
+    return;
+  }
+
+  const allClozeStates = [];
+  const hiddenData = getActiveClozeData();
+
+  clozeFields.forEach((clozeField, index) => {
+    const clozeData = hiddenData[index];
+    let answerText = clozeData ? clozeData.answer : "";
+    let hintText = clozeData ? clozeData.hint : "";
+    
+    if (!answerText) {
+        let rawHTML = clozeField.innerHTML.trim();
+        answerText = rawHTML;
+        if (rawHTML.startsWith("[") && rawHTML.endsWith("]")) {
+            let inner = rawHTML.slice(1, -1);
+            if (inner !== "..." && inner !== "") {
+                hintText = inner;
+            }
+            answerText = inner;
+        }
+        if (answerText === "...") {
+            answerText = "";
+        }
+    }
+
+    if (!answerText) {
+        clozeField.innerHTML = '<span class="custom-cloze-line"></span>';
+        return;
+    }
+
+    let restingHTML = "";
+    if (hintText) {
+        restingHTML = hintText;
+    } else {
+        const tempDiv = document.createElement("div");
+        tempDiv.innerHTML = answerText;
+        const walker = document.createTreeWalker(tempDiv, NodeFilter.SHOW_TEXT, null, false);
+        const nodes = [];
+        let nodeWalk;
+        while((nodeWalk = walker.nextNode())) nodes.push(nodeWalk);
+        
+        nodes.forEach(node => {
+            const text = node.nodeValue;
+            const TOKEN_REGEX = /[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?|[^A-Za-z0-9]+/g;
+            const matches = text.match(TOKEN_REGEX);
+            if (!matches) return;
+            
+            const frag = document.createDocumentFragment();
+            matches.forEach(tok => {
+                const isWord = /^[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?$/.test(tok);
+                if (!isWord) {
+                    frag.appendChild(document.createTextNode(tok));
+                    return;
+                }
+                const normalized = tok.toLowerCase();
+                const isStop = STOPWORDS.has(normalized);
+                if (isStop) {
+                    frag.appendChild(document.createTextNode(tok));
+                } else {
+                    const span = document.createElement("span");
+                    span.className = "custom-cloze-line";
+                    frag.appendChild(span);
+                }
+            });
+            node.parentNode.replaceChild(frag, node);
+        });
+
+        // FIX: replace non-text elements (images etc.) with the placeholder line
+        tempDiv.querySelectorAll("img, svg, video, canvas").forEach(el => {
+            const span = document.createElement("span");
+            span.className = "custom-cloze-line";
+            el.replaceWith(span);
+        });
+
+        restingHTML = tempDiv.innerHTML;
+    }
+
+    const tokenizedContainer = document.createElement("div");
+    tokenizedContainer.innerHTML = answerText;
+    
+    const tokenStates = [];
+    let tokenIndex = 0;
+    
+    const tokenWalker = document.createTreeWalker(tokenizedContainer, NodeFilter.SHOW_TEXT, null, false);
+    const textNodes = [];
+    let textNodeWalk;
+    
+    while ((textNodeWalk = tokenWalker.nextNode())) {
+        textNodes.push(textNodeWalk);
+    }
+    
+    textNodes.forEach(textNode => {
+        const text = textNode.nodeValue;
+        const TOKEN_REGEX = /[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?|[^A-Za-z0-9]+/g;
+        const matches = text.match(TOKEN_REGEX);
+        if (!matches) return;
+        
+        const frag = document.createDocumentFragment();
+        matches.forEach(tok => {
+            const isWord = /^[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?$/.test(tok);
+            if (!isWord) {
+                frag.appendChild(document.createTextNode(tok));
+                return;
+            }
+            
+            const normalized = tok.toLowerCase();
+            const isStop = STOPWORDS.has(normalized);
+            
+            const span = document.createElement("span");
+            span.dataset.idx = tokenIndex;
+            span.style.userSelect = "none";
+            span.style.cursor = isStop ? "default" : "pointer";
+            span.textContent = isStop ? tok : [...tok].map(() => "_").join("");
+            
+            tokenStates.push({
+                type: "word",
+                original: tok,
+                revealedChars: isStop ? [...tok] : [...tok].map(() => "_"),
+                fullyRevealed: isStop,
+                stopword: isStop,
+                span: span
+            });
+            
+            tokenIndex++;
+            frag.appendChild(span);
+        });
+        textNode.parentNode.replaceChild(frag, textNode);
+    });
+
+    const stateObj = {
+        clozeField,
+        tokenStates,
+        tokenizedContainer,
+        initialized: false
+    };
+
+    if (hintText) {
+        clozeField.innerHTML = hintText;
+        stateObj.initialized = false;
+    } else {
+        clozeField.innerHTML = restingHTML;
+    }
+    clozeField.style.cursor = "pointer";
+    
+    allClozeStates.push(stateObj);
+
+    clozeField.addEventListener("click", (event) => {
+        event.stopPropagation();
+        
+        if (!stateObj.initialized) {
+            stateObj.initialized = true;
+            clozeField.innerHTML = "";
+            clozeField.style.cursor = "default";
+            while (stateObj.tokenizedContainer.firstChild) {
+                clozeField.appendChild(stateObj.tokenizedContainer.firstChild);
+            }
+            return;
+        }
+        
+        const target = event.target;
+        if (!(target instanceof Element) || target.tagName !== "SPAN") return;
+        
+        const idx = parseInt(target.dataset.idx, 10);
+        if (isNaN(idx)) return;
+        
+        const t = stateObj.tokenStates[idx];
+        if (!t || t.type !== "word" || t.fullyRevealed || t.stopword) return;
+
+        const hiddenIdx = t.revealedChars
+            .map((ch, i) => ch === "_" ? i : null)
+            .filter(i => i !== null);
+            
+        if (!hiddenIdx.length) {
+            t.fullyRevealed = true;
+            return;
+        }
+        
+        const pick = hiddenIdx[Math.floor(Math.random() * hiddenIdx.length)];
+        t.revealedChars[pick] = t.original[pick];
+        if (!t.revealedChars.includes("_")) t.fullyRevealed = true;
+        
+        t.span.textContent = t.revealedChars.join("");
+        t.span.style.cursor = t.fullyRevealed ? "default" : "pointer";
+    });
+  });
+
+  stripFinalDot();
+})();
+</script>
