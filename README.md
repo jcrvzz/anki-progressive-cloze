@@ -46,6 +46,12 @@ No add-ons required. It's just a template and a stylesheet.
 
 ## Installation
 
+### Easiest: import the package
+
+Download [`progressive_cloze.apkg`](https://github.com/jcrvzz/anki-progressive-cloze/releases/latest/download/progressive_cloze.apkg) from [Releases](https://github.com/jcrvzz/anki-progressive-cloze/releases) and double-click it, or use **File → Import** in Anki. This adds the **Progressive Cloze** note type and a small "Progressive Cloze – Samples" deck with 3 example notes. You can delete the deck afterwards; the note type stays.
+
+### Manual setup
+
 1. In Anki, go to **Tools → Manage Note Types → Add**, choose **Add: Cloze**, and give it a name.
 2. Click **Fields** and set up the fields from the table above. Rename the default `Text` field to `Front Description`, and the default `Back Extra` field to `Extra Information`.
 3. Click **Cards** and paste in the files:
@@ -59,3 +65,8 @@ No add-ons required. It's just a template and a stylesheet.
 - **Image size:** change `width: 90vw` and `height: 70vh` under `.card-image img` in `styling.css`.
 - **Font size:** change `--base-font-size` at the top of `styling.css`.
 - **Words left visible:** edit the `STOPWORDS` list at the top of the script in `front_template.html`.
+
+## Other Anki tools by me
+
+- [Card Pulse](https://github.com/jcrvzz/anki-card-pulse): an add-on that shows when you last saw a card and the interval it got, on the answer side.
+- [Card Length Inspector](https://github.com/jcrvzz/anki-card-length-inspector): an add-on that finds notes with too many words or characters, so you can shorten or delete them.
